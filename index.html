@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>把圣诞送给你</title>
+<link rel="stylesheet" href="./gift.css">
+<link rel="stylesheet" href="./unlock.css">
+<script src="./unlock.js" defer></script>
+</head>
+<body>
+<div id="pages-gate">
+  <div class="gate-card">
+    <span class="gate-star" aria-hidden="true">✦</span>
+    <h1>把圣诞送给你</h1>
+    <p>有一份礼物在等你。</p>
+    <form>
+      <label for="gate-code">礼物口令</label>
+      <input id="gate-code" type="password" inputmode="numeric" autocomplete="current-password" maxlength="32" required>
+      <button class="gold" type="submit">打开礼物</button>
+    </form>
+    <p id="gate-status" role="status"></p>
+  </div>
+</div>
+<template id="gift-shell">
+<main>
+  <header><span class="seal" aria-hidden="true">✧</span> CHRISTMAS POST <span class="year">DEC · 2026</span></header>
+  <canvas id="tree" role="img" aria-label="黑色夜空下由银白星尘旋成的圣诞树"></canvas>
+  <section id="cover">
+    <p class="script" lang="en">Merry Christmas</p>
+    <h1>把圣诞<em>送给你。</em></h1>
+    <p class="subtitle">雪落下来的时候，我想到了你。</p>
+    <button id="open" class="gold">✦　拆开礼物</button>
+  </section>
+  <section id="experience" hidden>
+    <div class="greeting"><p class="script" lang="en">Merry Christmas</p><h2>圣诞快乐，<em id="name">亲爱的</em></h2></div>
+    <button id="skip-opening" class="quiet">跳过动画</button>
+    <div class="deck">
+      <p id="hint" role="status">拖动转一转，看看树上藏了什么</p>
+      <div class="actions"><button id="scatter" aria-pressed="false">✧ 星光散开</button><button id="memory">♡ 树上彩蛋</button><button id="letter" class="gold">读我的信</button></div>
+      <button id="camera" class="quiet" aria-pressed="false">开启隔空手势</button>
+    </div>
+  </section>
+  <div id="camera-panel" hidden>
+    <video id="camera-preview" muted playsinline autoplay aria-label="前置摄像头预览"></video>
+    <span id="hand-status" role="status" hidden></span>
+  </div>
+  <footer><span>MADE WITH LOVE</span><button id="music" class="quiet" type="button" aria-pressed="false">♪ 开启音乐</button></footer>
+</main>
+<dialog id="card"><form method="dialog" class="closer"><button aria-label="关闭">×</button></form><div id="card-content"></div></dialog>
+</template>
+</body>
+</html>
