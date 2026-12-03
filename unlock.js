@@ -8,6 +8,51 @@ const readLinkKey = () => location.hash.slice(1);
 let submitting = false;
 let encryptedGift;
 
+async function downloadGift() {
+  const controller = new AbortController();
+  let idleTimer;
+  const restartIdleTimer = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), 45000);
+  };
+
+  status.textContent = '正在下载加密礼物…';
+  restartIdleTimer();
+  try {
+    const response = await fetch('./gift.enc', { signal: controller.signal });
+    if (!response.ok) throw new Error('Could not download the encrypted gift');
+    restartIdleTimer();
+    if (!response.body) return new Uint8Array(await response.arrayBuffer());
+
+    const total = Number(response.headers.get('Content-Length'));
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      restartIdleTimer();
+      chunks.push(value);
+      received += value.byteLength;
+      if (total > 0) {
+        const percent = Math.min(100, Math.floor(received * 100 / total));
+        const progress = `正在下载加密礼物… ${percent}%`;
+        if (status.textContent !== progress) status.textContent = progress;
+      }
+    }
+
+    const bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
+  } finally {
+    clearTimeout(idleTimer);
+  }
+}
+
 async function unlock(passcode, linkKey) {
   const encoder = new TextEncoder();
   const material = await crypto.subtle.importKey(
@@ -61,17 +106,14 @@ gate.querySelector('form').addEventListener('submit', async event => {
   const linkKey = readLinkKey();
   const passcode = code.value.trim();
   try {
-    if (!encryptedGift) {
-      const response = await fetch('./gift.enc', { signal: AbortSignal.timeout?.(20000) });
-      if (!response.ok) throw new Error('Could not load the encrypted gift');
-      encryptedGift = new Uint8Array(await response.arrayBuffer());
-    }
+    encryptedGift ??= await downloadGift();
   } catch {
     submitting = false;
     syncGateAvailability();
     if (!button.disabled) status.textContent = '礼物还没下载完。请检查网络，再试一次。';
     return;
   }
+  status.textContent = '正在解锁礼物…';
   let plain;
   try {
     plain = await unlock(passcode, linkKey);
