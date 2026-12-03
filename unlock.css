@@ -1,0 +1,24 @@
+#pages-gate {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at center, #2c193a, #08040d 67%);
+}
+.gate-card { width: min(100%, 350px); text-align: center; }
+.gate-star { font-size: 3rem; text-shadow: 0 0 24px #dfb1ff; }
+.gate-card h1 { font-size: clamp(1.9rem, 9vw, 2.75rem); margin: .35em 0 .6em; }
+.gate-card p { color: var(--silver); }
+.gate-card form { display: grid; gap: 12px; margin-top: 26px; }
+#gate-code {
+  min-height: 48px;
+  width: 100%;
+  padding: 10px 18px;
+  border: 1px solid #c4a3d7;
+  border-radius: 999px;
+  background: #130d19;
+  color: #fff;
+  text-align: center;
+  letter-spacing: .16em;
+}
+#gate-status { min-height: 1.6em; margin: .85rem 0 0; }
