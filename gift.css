@@ -20,7 +20,7 @@ main {
   overflow: hidden;
   background: var(--night);
 }
-#tree { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; touch-action: pan-y; }
+#tree { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; touch-action: pan-y; background: var(--night); }
 main.opened #tree { touch-action: none; cursor: grab; }
 main.opened #tree:active { cursor: grabbing; }
 header, footer {
@@ -133,16 +133,48 @@ dialog.photo-card {
   background: #17101e;
   color: #fff5ff;
   border-color: #d8bbeb;
-  box-shadow: 0 0 45px #dbaaef54, 0 25px 90px #040205aa;
+  color-scheme: dark;
+  opacity: 0;
+  box-shadow: 0 0 18px #dbaaef00, 0 25px 90px #040205aa;
   text-align: center;
-  animation: photo-arrive .48s cubic-bezier(.19, 1, .22, 1) both;
+  transition: opacity .34s ease, box-shadow .52s ease;
 }
-dialog.photo-card::backdrop { background: #0c05114d; backdrop-filter: blur(2px); }
-dialog.photo-card :is(img, video) { margin-top: 16px; padding: 6px; background: linear-gradient(140deg, #fff8ff, #a788bd); box-shadow: 0 0 24px #d9a4fa4a; }
+dialog.photo-card.memory-visible {
+  opacity: 1;
+  box-shadow: 0 0 46px #dbaaef55, 0 25px 90px #040205aa;
+}
+dialog.photo-card::backdrop {
+  background: #0c05114d;
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity .34s ease;
+}
+dialog.photo-card.memory-visible::backdrop { opacity: 1; }
+dialog.photo-card.memory-closing {
+  pointer-events: none;
+  transition-duration: .28s;
+}
+dialog.photo-card.memory-closing::backdrop { transition-duration: .28s; }
 dialog.photo-card .closer button { color: #fff5ff; }
-@keyframes photo-arrive {
-  from { opacity: 0; transform: translateY(35px) scale(.44) rotate(-5deg); }
-  to { opacity: 1; transform: none; }
+.memory-frame {
+  height: clamp(142px, 42svh, 335px);
+  margin-top: 16px;
+  padding: 5px;
+  border: 1px solid #d8bbebad;
+  border-radius: 8px;
+  background: #100915;
+  box-shadow: inset 0 0 22px #c598e32d;
+}
+.memory-frame :is(img, video) {
+  height: 100%;
+  max-height: none;
+  animation: memory-develop .56s ease-out both;
+}
+.memory-next { margin-top: 16px; }
+@keyframes memory-develop {
+  from { opacity: 0; filter: blur(4px) brightness(1.15); }
+  22% { opacity: .15; }
+  to { opacity: 1; filter: none; }
 }
 label { display: block; margin: 12px 0; }
 input:not([type=file]), textarea { display: block; width: 100%; margin-top: 5px; padding: 8px; font: inherit; border: 1px solid #9e84b0; border-radius: 5px; }
@@ -169,7 +201,8 @@ dialog small { display: block; margin: 10px 0; line-height: 1.55; }
   main.opened #tree { touch-action: pan-y; }
 }
 @media (prefers-reduced-motion: reduce) {
-  dialog.photo-card { animation: none; }
+  dialog.photo-card, dialog.photo-card::backdrop { transition: none; }
+  .memory-frame :is(img, video) { animation: none; }
 }
 
 #skip-opening { display: none; }
@@ -199,33 +232,14 @@ dialog small { display: block; margin: 10px 0; line-height: 1.55; }
   to { opacity: 1; transform: none; }
 }
 
-#camera-panel {
-  position: fixed;
-  z-index: 2;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(148px, 21svh);
-  width: clamp(90px, 15vw, 124px);
+/* Keep an in-viewport video surface for Safari, covered by the opaque scene. */
+#camera-preview {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  z-index: -1;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
   pointer-events: none;
 }
-#camera-preview {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  transform: scaleX(-1);
-  border: 1px solid #b092c7;
-  border-radius: 10px;
-  background: #09050e;
-}
-#hand-status {
-  display: block;
-  margin-top: 4px;
-  border: 1px solid #d5b1ef54;
-  border-radius: 7px;
-  padding: 3px 4px;
-  background: #140c1ce8;
-  color: #e7cfea;
-  text-align: center;
-  font-size: .875rem;
-}
-#hand-status[data-detected="true"] { color: #f2f9e3; border-color: #b6dda967; }

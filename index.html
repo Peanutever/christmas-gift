@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>把圣诞送给你</title>
-<link rel="stylesheet" href="./gift.css">
+<link rel="stylesheet" href="./gift.css?v=3">
 <link rel="stylesheet" href="./unlock.css">
-<script src="./unlock.js?v=2" defer></script>
+<script src="./unlock.js?v=3" defer></script>
 </head>
 <body>
 <div id="pages-gate">
@@ -43,10 +43,7 @@
       <button id="camera" class="quiet" aria-pressed="false">开启隔空手势</button>
     </div>
   </section>
-  <div id="camera-panel" hidden>
-    <video id="camera-preview" muted playsinline autoplay aria-label="前置摄像头预览"></video>
-    <span id="hand-status" role="status" hidden></span>
-  </div>
+  <video id="camera-preview" muted playsinline autoplay aria-hidden="true" hidden></video>
   <footer><span>MADE WITH LOVE</span><button id="music" class="quiet" type="button" aria-pressed="false">♪ 开启音乐</button></footer>
 </main>
 <dialog id="card"><form method="dialog" class="closer"><button aria-label="关闭">×</button></form><div id="card-content"></div></dialog>

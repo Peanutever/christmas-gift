@@ -7,8 +7,6 @@ const card = $('#card');
 const content = $('#card-content');
 const main = $('main');
 const video = $('#camera-preview');
-const cameraPanel = $('#camera-panel');
-const handStatus = $('#hand-status');
 const defaults = { name: '亲爱的', letter: '', photos: [], videoClip: '' };
 let gift = { ...defaults, ...JSON.parse($('#gift-data').textContent) };
 let opened = false;
@@ -602,15 +600,52 @@ function node(tag, value) {
   item.textContent = value;
   return item;
 }
-card.addEventListener('close', () => {
+let memoryCloseTimer;
+function dismissCard() {
+  if (!card.open || card.classList.contains('memory-closing')) return;
+  if (reducedMotion || !card.classList.contains('memory-visible')) {
+    card.close();
+    return;
+  }
   content.querySelector('video')?.pause();
-  card.classList.remove('photo-card');
+  card.classList.add('memory-closing');
+  card.classList.remove('memory-visible');
+  memoryCloseTimer = setTimeout(() => card.close(), 360);
+}
+
+card.querySelector('.closer').addEventListener('submit', event => {
+  event.preventDefault();
+  dismissCard();
+});
+card.addEventListener('cancel', event => {
+  event.preventDefault();
+  dismissCard();
+});
+card.addEventListener('transitionend', event => {
+  if (event.target === card && !event.pseudoElement && event.propertyName === 'opacity' &&
+      card.classList.contains('memory-closing')) {
+    card.close();
+  }
+});
+card.addEventListener('close', () => {
+  if (card.open) return;
+  clearTimeout(memoryCloseTimer);
+  content.querySelector('video')?.pause();
+  card.classList.remove('photo-card', 'memory-visible', 'memory-closing');
+  card.removeAttribute('aria-labelledby');
   syncMusic();
 });
 function show(...children) {
   content.querySelector('video')?.pause();
   content.replaceChildren(...children);
-  if (!card.open) card.showModal();
+  if (!card.open) {
+    card.showModal();
+    if (card.classList.contains('photo-card')) {
+      // Commit the initial opacity as the dialog enters the top layer.
+      card.getBoundingClientRect();
+      card.classList.add('memory-visible');
+    }
+  }
   syncMusic();
 }
 function greet() { $('#name').textContent = gift.name; }
@@ -652,10 +687,13 @@ greet();
 $('#scatter').onclick = () => setScatter(!scattered);
 $('#letter').onclick = () => show(node('h2','给你的一封信'), node('p',gift.letter));
 $('#memory').onclick = function showMemory() {
+  if (card.classList.contains('memory-closing')) return;
   memoryHintAt = null;
   const count = gift.photos.length + Number(Boolean(gift.videoClip));
   const heading = node('h2', '树上的一颗星');
   heading.id = 'memory-title';
+  card.classList.add('photo-card');
+  card.setAttribute('aria-labelledby', heading.id);
   if (!count) {
     show(heading,node('p','我给这颗星留了一个愿望：\n下次下雪的时候，我们一起看。'));
     return;
@@ -680,12 +718,14 @@ $('#memory').onclick = function showMemory() {
     media.alt = '送给你的一张照片';
     media.src = gift.photos[index];
   }
-  card.classList.add('photo-card');
+  const frame = node('div', '');
+  frame.className = 'memory-frame';
+  frame.append(media);
   const next = node('button', '下一张');
+  next.className = 'memory-next';
   next.onclick = showMemory;
   heading.textContent = isClip ? '藏在树上的视频' : '藏在树上的回忆';
-  show(heading, media, feedback,
-    ...(count > 1 ? [node('p', ''), next] : []));
+  show(heading, frame, feedback, ...(count > 1 ? [next] : []));
 };
 
 let tapStart;
@@ -725,8 +765,7 @@ function stopCamera(message) {
   cameraStream?.getTracks().forEach(track => track.stop());
   cameraStream = null;
   video.srcObject = null;
-  cameraPanel.hidden = true;
-  handStatus.hidden = true;
+  video.hidden = true;
   frameAverage = 16.7;
   renderBudget = 1;
   nextBudgetCheck = 0;
@@ -770,8 +809,8 @@ $('#camera').onclick = async () => {
     }
     cameraStream = stream;
     stage = 'video';
-    $('#hint').textContent = '相机已授权，正在等待预览画面';
-    cameraPanel.hidden = false;
+    $('#hint').textContent = '相机已授权，正在等待画面';
+    video.hidden = false;
     video.muted = true;
     video.playsInline = true;
     video.srcObject = stream;
@@ -792,7 +831,7 @@ $('#camera').onclick = async () => {
     $('#camera').textContent = '关闭隔空手势';
     $('#camera').setAttribute('aria-pressed','true');
     $('#hint').textContent = '模型已就绪，正在等待相机画面';
-    let hasProcessedFrame = false;
+    let handDetected = null;
     let lastFrameAt = performance.now();
     let last = 0, previous = '', frameTime = -1;
     let pinched = false;
@@ -817,10 +856,6 @@ $('#camera').onclick = async () => {
           }
           frameContext.drawImage(video, 0, 0, frame.width, frame.height);
           const p = detector.detectForVideo(frame,time).landmarks[0];
-          if (!hasProcessedFrame) {
-            hasProcessedFrame = true;
-            $('#hint').textContent = '握拳聚合 · 张手散开 · 捏合开关彩蛋';
-          }
           const palm = p ? Math.max(distance(p[0], p[9]), distance(p[5], p[17]) * .8) : 0;
           if (palm > Math.min(video.videoWidth, video.videoHeight) * .032) {
             lastHandAt = time;
@@ -847,7 +882,7 @@ $('#camera').onclick = async () => {
                 pinched = true;
                 previous = '';
                 if (!card.open) $('#memory').click();
-                else if (content.querySelector('#memory-title')) card.close();
+                else if (content.querySelector('#memory-title')) dismissCard();
               } else if (next === 'release') {
                 pinched = false;
               } else if (next !== previous) {
@@ -863,10 +898,9 @@ $('#camera').onclick = async () => {
             }
           }
           const detected = time - lastHandAt < 450;
-          if (handStatus.hidden || handStatus.dataset.detected !== String(detected)) {
-            handStatus.hidden = false;
-            handStatus.dataset.detected = String(detected);
-            handStatus.textContent = detected ? '已识别到手' : '把手放入画面';
+          if (detected !== handDetected) {
+            handDetected = detected;
+            $('#hint').textContent = detected ? '已识别到手 · 握拳聚合 · 张手散开 · 捏合开关彩蛋' : '把手放到前置摄像头前';
           }
         } catch (error) {
           console.warn('Gesture frame processing failed', error);
@@ -881,7 +915,7 @@ $('#camera').onclick = async () => {
     if (attempt !== cameraAttempt) return;
     console.warn('Gesture startup failed:', stage, error);
     const message = stage === 'model' ? '手势模型加载失败。请检查网络后重试。'
-      : stage === 'video' ? '相机已授权，但预览无法播放。请重新开启手势。'
+      : stage === 'video' ? '相机已授权，但画面无法播放。请重新开启手势。'
       : error.name === 'NotAllowedError' ? '摄像头未获授权。请在 Safari 网站设置里允许摄像头后重试。'
       : '摄像头无法启动。请确认没被其他应用占用后重试。';
     stopCamera(message);
