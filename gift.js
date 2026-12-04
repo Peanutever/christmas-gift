@@ -68,6 +68,7 @@ const frames = Array.from({ length: 7 }, (_, i) => ({
 }));
 let visibleFrames = [];
 let memoryHintAt = null;
+let memoryReveal = null;
 let photoImages = [];
 let openingStart = null;
 const openingDuration = 5.6;
@@ -212,9 +213,32 @@ function paintCrown(x, y, size, time, burst, light) {
   ctx.globalAlpha = 1;
 }
 
+function paintMemoryPulse(x, y, width, age) {
+  const glowLevel = ease(age, 0, .13) * (1 - ease(age, .19, .76));
+  ctx.globalAlpha = glowLevel * .70;
+  glow(ctx, roseGlow, x, y, width * 1.8);
+
+  const radius = width * (.62 + ease(age, 0, .68) * .91);
+  ctx.globalAlpha = glowLevel * .42;
+  ctx.strokeStyle = '#f5dfc6';
+  ctx.lineWidth = .8;
+  ctx.beginPath();
+  ctx.ellipse(x, y, radius, radius * 1.11, .11, 0, tau);
+  ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    const angle = i * 2.399 - .48;
+    const distance = width * (.73 + i % 3 * .18);
+    const light = ease(age, i * .037, .16 + i * .037) * (1 - ease(age, .31, .78));
+    flare(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance,
+      Math.max(1.8, width * (i % 2 ? .11 : .075)), light * .86);
+  }
+}
+
 function paintFrames(cx, base, size, spin, time, hint) {
   visibleFrames = [];
   if (!opened) return;
+  const revealAge = memoryReveal ? time - memoryReveal.start : Infinity;
+  if (revealAge > .82) memoryReveal = null;
   const count = photoImages.length + Number(Boolean(gift.videoClip)) || 3;
   const positions = frames.slice(0, count).map((frame, index) => {
     const angle = frame.angle + spin;
@@ -230,20 +254,21 @@ function paintFrames(cx, base, size, spin, time, hint) {
     const image = photoImages[index];
     const isClip = Boolean(gift.videoClip) && index === photoImages.length;
     const w = (image || isClip ? Math.max(22, size * .090) : Math.max(14, size * .061)) * (1 + depth * .27 + .34 * emphasis);
-    const h = w * 1.17;
+    const h = w * 1.22;
+    if (memoryReveal?.index === index) paintMemoryPulse(x, y, w, revealAge);
     ctx.globalAlpha = image || isClip ? .84 + Math.max(0, depth) * .16 : .61 + spread * .22;
     glow(ctx, lilacGlow, x, y, w * (1.4 + emphasis * .65));
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.sin(angle) * .21);
-    ctx.fillStyle = '#eee3f8';
+    ctx.fillStyle = '#fbf1e3';
     ctx.fillRect(-w / 2, -h / 2, w, h);
-    ctx.fillStyle = '#1c1425';
-    ctx.fillRect(-w * .42, -h * .43, w * .84, w * .84);
+    ctx.fillStyle = '#231923';
+    ctx.fillRect(-w * .42, -h * .44, w * .84, w * .84);
     if (image?.complete && image.naturalWidth) {
       const source = Math.min(image.naturalWidth, image.naturalHeight);
       ctx.drawImage(image, (image.naturalWidth - source) / 2, (image.naturalHeight - source) / 2,
-        source, source, -w * .42, -h * .43, w * .84, w * .84);
+        source, source, -w * .42, -h * .44, w * .84, w * .84);
     } else if (isClip) {
       ctx.fillStyle = '#f4e3ff';
       ctx.beginPath();
@@ -252,7 +277,7 @@ function paintFrames(cx, base, size, spin, time, hint) {
       ctx.lineTo(-w * .13, w * .17);
       ctx.fill();
     } else {
-      flare(0, -h * .43 + w * .42, w * .23, .72);
+      flare(0, -h * .44 + w * .42, w * .23, .72);
     }
     ctx.restore();
     visibleFrames.push({ x, y, r: Math.max(14, w * .69), index });
@@ -694,11 +719,18 @@ $('#memory').onclick = function showMemory() {
   heading.id = 'memory-title';
   card.classList.add('photo-card');
   card.setAttribute('aria-labelledby', heading.id);
+  const paper = node('figure', '');
+  paper.className = 'memory-paper';
+  const caption = node('figcaption', '');
+  caption.className = 'memory-caption';
+  caption.append(heading);
   if (!count) {
-    show(heading,node('p','我给这颗星留了一个愿望：\n下次下雪的时候，我们一起看。'));
+    paper.append(node('p', '我给这颗星留了一个愿望：\n下次下雪的时候，我们一起看。'), caption);
+    show(paper);
     return;
   }
   const index = memory++ % count;
+  if (!card.open && !reducedMotion) memoryReveal = { index, start: performance.now() / 1000 };
   const isClip = index === gift.photos.length;
   const media = node(isClip ? 'video' : 'img', '');
   const feedback = node('p', '');
@@ -725,7 +757,13 @@ $('#memory').onclick = function showMemory() {
   next.className = 'memory-next';
   next.onclick = showMemory;
   heading.textContent = isClip ? '藏在树上的视频' : '藏在树上的回忆';
-  show(heading, frame, feedback, ...(count > 1 ? [next] : []));
+  if (count > 1) {
+    const position = node('span', `${index + 1} / ${count}`);
+    position.setAttribute('aria-label', `第 ${index + 1} 项，共 ${count} 项`);
+    caption.append(position);
+  }
+  paper.append(frame, caption);
+  show(paper, feedback, ...(count > 1 ? [next] : []));
 };
 
 let tapStart;

@@ -79,7 +79,7 @@ function openGift(plain) {
   document.body.replaceChildren(shell, data);
 
   const player = document.createElement('script');
-  player.src = './gift.js?v=3';
+  player.src = './gift.js?v=4';
   document.body.append(player);
 }
 
